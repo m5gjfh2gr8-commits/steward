@@ -1,0 +1,26 @@
+"""
+App-Symbol für den Home-Bildschirm (Fliege auf Weiß, 180x180), als PNG in Base64
+
+Liegt als Text im Code statt als Bilddatei, damit es ohne eigenen Ordner für
+statische Dateien auskommt. Erzeugt aus dem Fliegen-Symbol in symbole.py
+"""
+
+import base64
+
+_ICON_180 = """
+iVBORw0KGgoAAAANSUhEUgAAALQAAAC0BAMAAADP4xsBAAAAMFBMVEX////y+P/T6P+83P+z1/+y1/+l0P+GwP9mr/9dqv9Po/8m
+jv8Kf/8FfP8Aev8Aef8unbSfAAADOElEQVR42u2YTUgUYRjH/7utH6cYJcLs0Hbpwy5CoNEW7KlaKQhEIkSLKII8pNWe1iCIDUIw
+O3SyxJQ6GImRrRpCHhQJkfaS0MmtS9bhcY6lq9vhfXdmv2Z35p0lCp7f5Z1993n/8+wzz877nwEYhmEYhmEYhmEYhmEYhmEYRpEd
+1l81tVcmSqze1dH4SeGk7UT0snjIDSJ651y5moiI3hYLCRAR0T3H0v1EREQj1hENImLNaa19L8R4oH7aImLPslSYsRD3WiysMkre
+UzigziiyVUWspI8aAZHugqeO+fNCbUoHzYjI5fyvK6f8Zu0cSmsAxmQx+xrzrtC0nBoE4FGQnj4ihd77cxa9ksqjvQrSAKB/PyF/
+8kctc97zVJZr8max9vUWbe6Vc2KsmNIA74WxsbAf8PSdF7MLnUr3liEiCgLoEv8LWoRnnIjop4ZeORUDUEFEP5SyBp70i/Fg7HgQ
+AHyjXbfEzJeWEkt9pdKPalcAAMfk7SQQkMqhUitLZY1UeAIAUGNcRADAZkgHgJQbaaSuzgHAuvEZAJLNOlxnDWy3xbOaVwO2TiVQ
+DmlsnYnnTITjWdVRl8ZGKJECkLx2Og5A344OZ1XHjTR+t3wF8Ov1UjeAndEBoFxZA2uXABCwCuDzI3trbEpjFYBsivXM9imDtAIu
+pT3/ZdYs/fek//G+rpEGInNTKE9f170BUAvsB7C3x94an62oqtg+ANWt3x4CqI2kBuzU2pa0dHi+QeF8vBF9uEwFMRxeegMr4ALV
+pIXD0zKvnOEC3TWfdHjGDq7p+S5QTTrt8Iyqrpsu0GWtI8I8YfGkGOfvSqc25TZr0+GtDAPARqfpAt1JB+4bDi91++Ls7INDOqJD
+yHKBan3dIFdvhnQgNTMjXWCtKH9gpFM1a+3wvDjIcXjSBQJnH6tI6wCaF6QPy3V4223SmHXcKdLbxaSv5zq8fBcYVpCeM1M0HV6W
+CzSOkw6ll83HgoHCLjCRH2pPejN9MGrh8Nba00cTTu3PuHg2nLTurwbRP8ndTne2eruvWp473zW77L0giqn4wabg0odSr7Vak8/4
+1SDDMAzDMAzDMAzDMAzDMAxTfv4AYDoDl5TTadUAAAAASUVORK5CYII=
+"""
+
+ICON_180 = base64.b64decode("".join(_ICON_180.split()))
