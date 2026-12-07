@@ -42,3 +42,12 @@ class VertiefenAnfrage(BaseModel):
 
 class GelesenAnfrage(BaseModel):
     zeitpunkt: Optional[str] = None
+
+
+class EinkaufAnfrage(BaseModel):
+    artikel: str
+
+
+class EinkaufAenderung(BaseModel):
+    artikel: Optional[str] = None
+    gekauft: Optional[bool] = None

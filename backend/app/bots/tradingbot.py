@@ -23,6 +23,16 @@ GRENZE_MINUTEN = 45
 MAX_POSITIONEN = 20
 MAX_TRADES = 5
 
+# Warnungs-Typen des Bots in lesbarer Form
+WARNUNGS_TYPEN = {
+    "screening_error": "Screening fehlgeschlagen",
+    "feed": "Kursdaten fehlen",
+    "order_error": "Order-Fehler",
+    "circuit_breaker": "Circuit Breaker",
+    "thesis_check": "These-Check fehlgeschlagen",
+    "report": "Bericht fehlgeschlagen",
+}
+
 # Wörter für die Gründe, die der Bot in die Orders schreibt
 GRUENDE = {
     "stop_loss": "Stop-Loss",
@@ -99,23 +109,21 @@ def bericht_bauen(status):
         grund = status.get("pause_grund", "")
         if grund == "":
             grund = "kein Grund angegeben"
-        bericht.eintrag_dazu(titel="Handel pausiert (Circuit Breaker)",
-                             text=grund + ". Weiter geht es erst nach \"resume\" am Server.")
+        bericht.eintrag_dazu(titel="Handel pausiert", text=grund + "\nFreigeben: python -m bot resume")
 
     if not status.get("preise_ok", True):
-        bericht.eintrag_dazu(titel="Kurse gerade nicht abrufbar",
-                             text="Die Positionen sind zum Einstiegspreis bewertet.")
+        bericht.eintrag_dazu(titel="Kurse nicht abrufbar", text="Bewertet zum Einstiegspreis")
 
     for warnung in warnungen:
-        bericht.eintrag_dazu(titel="Warnung: " + warnung.get("typ", ""),
+        typ = warnung.get("typ", "")
+        bericht.eintrag_dazu(titel=WARNUNGS_TYPEN.get(typ, typ),
                              text=uhrzeit(warnung.get("zeit")) + " · " + warnung.get("text", ""))
 
     # offene Positionen
     if len(positionen) == 0:
         kandidaten = status.get("kandidaten", 0)
-        bericht.eintrag_dazu(titel="Noch keine offenen Positionen",
-                             text="Der Bot wartet auf passende Kandidaten ("
-                                  + str(kandidaten) + " qualifiziert, warten auf das Timing).")
+        bericht.eintrag_dazu(titel="Keine Positionen",
+                             text=anzahl_text(kandidaten, "Kandidat wartet", "Kandidaten warten") + " auf das Timing")
 
     for position in positionen[:MAX_POSITIONEN]:
         bericht.eintrag_dazu(titel=position_titel(position),

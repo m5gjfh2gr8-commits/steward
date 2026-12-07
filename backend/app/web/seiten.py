@@ -14,19 +14,11 @@ from app.web.gestaltung import AKZENTFARBEN
 from app.web.symbole import modul_icon, svg
 from app.zeit import jetzt
 
-# Wie ein Modul-Zustand angezeigt wird: Text und Farbe
-ZUSTAENDE = {
-    "ok": {"text": "OK", "klasse": "gut"},
-    "neu": {"text": "Noch nicht gelaufen", "klasse": "grau"},
-    "wackelig": {"text": "Zuletzt fehlgeschlagen", "klasse": "mittelmaessig"},
-    "kaputt": {"text": "Fehler", "klasse": "schlecht"},
-}
-
 # Rückmeldungen nach "Jetzt ausführen" - nur feste Texte, nichts aus der Adresszeile
 LAUF_MELDUNGEN = {
-    "ok": {"text": "Lauf fertig, neuer Bericht ist da.", "fehler": False},
-    "fehler": {"text": "Lauf fehlgeschlagen - Grund steht unten bei „Zustand“.", "fehler": True},
-    "beschaeftigt": {"text": "Das Modul läuft gerade schon.", "fehler": False},
+    "ok": {"text": "Fertig", "fehler": False},
+    "fehler": {"text": "Fehlgeschlagen", "fehler": True},
+    "beschaeftigt": {"text": "Läuft gerade schon", "fehler": False},
 }
 
 
@@ -73,7 +65,6 @@ def anmelden(fehler):
     teile = ['<div class="mitte">']
     teile.append('<div class="app-icon">' + svg("fliege", 46, 1.7) + "</div>")
     teile.append('<h1 class="mittel" style="margin-top:24px">Steward</h1>')
-    teile.append('<p class="kurz">Gib deinen Steward-Key ein.</p>')
     teile.append("</div>")
 
     if fehler != "":
@@ -84,13 +75,11 @@ def anmelden(fehler):
     teile.append('<input class="verborgen" type="text" name="benutzer" value="steward" autocomplete="username" tabindex="-1" aria-hidden="true">')
     teile.append('<div class="gruppe" style="margin-top:32px"><label class="zeile"><span class="zeile-inhalt">')
     teile.append('<span class="beschriftung">Steward-Key</span>')
-    teile.append('<input class="eingabe" type="password" name="key" placeholder="API-Key" '
+    teile.append('<input class="eingabe" type="password" name="key" placeholder="Key" '
                  'autocomplete="current-password" autofocus required>')
     teile.append("</span></label></div>")
     teile.append('<div class="unten"><button class="knopf" type="submit">Anmelden</button></div>')
     teile.append("</form>")
-    teile.append('<p class="fuss">Derselbe Key wie in der Konfiguration am Server. Er wird in einem Cookie '
-                 "auf diesem Gerät gespeichert, nicht in der Adresszeile.</p>")
     return "".join(teile)
 
 
@@ -122,15 +111,14 @@ def module(zustaende):
         status.append(str(fehler) + " Fehler")
     if neue > 0:
         status.append(anzahl_text(neue, "neuer Bericht", "neue Berichte"))
-    if len(status) == 0:
-        status.append("Alles ruhig")
 
     teile = ['<div class="leiste"><div class="rechts">']
     teile.append('<button class="rund" type="button" onclick="location.reload()" aria-label="Neu laden">'
                  + svg("neu_laden", 20, 2) + "</button>")
     teile.append("</div></div>")
     teile.append('<h1 class="gross">Steward</h1>')
-    teile.append('<p class="status">' + e(" · ".join(status)) + "</p>")
+    if len(status) > 0:
+        teile.append('<p class="status">' + e(" · ".join(status)) + "</p>")
 
     teile.append('<div class="gruppe">')
     for zustand in sortiert:
@@ -139,7 +127,6 @@ def module(zustaende):
         teile.append('<div class="leer"><strong>Keine Module</strong></div>')
     teile.append("</div>")
 
-    teile.append('<p class="fuss">Aktualisiert um ' + jetzt().strftime("%H:%M") + "</p>")
     return "".join(teile)
 
 
@@ -182,7 +169,7 @@ def ist_ungelesen(bericht, gelesen_bis):
     return bericht["zeitpunkt"] > gelesen_bis
 
 
-def modul_detail(zustand, naechster_lauf, berichte, gelesen_bis, ergebnis):
+def modul_detail(zustand, berichte, gelesen_bis, ergebnis):
     name = zustand["name"]
 
     teile = ['<div class="leiste">' + zurueck_knopf("/", "Zurück zu Module") + '<div class="rechts">']
@@ -191,8 +178,6 @@ def modul_detail(zustand, naechster_lauf, berichte, gelesen_bis, ergebnis):
                  + svg("abspielen", 18) + "</button></form>")
     teile.append("</div></div>")
     teile.append('<h1 class="gross">' + e(zustand["anzeigename"]) + "</h1>")
-    if zustand["beschreibung"] != "":
-        teile.append('<p class="status">' + e(zustand["beschreibung"]) + "</p>")
 
     if ergebnis in LAUF_MELDUNGEN:
         meldung = LAUF_MELDUNGEN[ergebnis]
@@ -202,38 +187,17 @@ def modul_detail(zustand, naechster_lauf, berichte, gelesen_bis, ergebnis):
             teile.append('<div class="hinweis" role="status"><span class="gut">' + svg("haken", 20, 2.6)
                          + "</span>" + e(meldung["text"]) + "</div>")
 
-    # Zustand
-    anzeige = ZUSTAENDE.get(zustand["zustand"], ZUSTAENDE["neu"])
+    # nur wenn der letzte Lauf schiefging: der Grund, sonst nichts
     lauf = zustand["letzter_lauf"]
-
-    if lauf is None:
-        letzter = "–"
-    else:
-        letzter = fmt.zeitpunkt_lang(lauf["start"])
-
-    if naechster_lauf is not None:
-        naechster = fmt.zeitpunkt_lang(naechster_lauf)
-    elif zustand["zeitplan"] is None:
-        naechster = "nur von Hand"
-    else:
-        naechster = "–"
-
-    teile.append('<div class="gruppe">')
-    teile.append(werte_zeile("Zustand", '<span class="lampe ' + anzeige["klasse"] + '">' + e(anzeige["text"]) + "</span>"))
-    teile.append(werte_zeile("Letzter Lauf", e(letzter)))
-    teile.append(werte_zeile("Nächster Lauf", e(naechster)))
-    teile.append("</div>")
-
     if lauf is not None and lauf["status"] == "fehler" and lauf["meldung"] != "":
-        teile.append('<p class="fuss fehler">' + e(lauf["meldung"]) + "</p>")
+        teile.append('<div class="hinweis fehler">' + svg("warnung", 20) + e(lauf["meldung"]) + "</div>")
 
     # Berichte
-    teile.append('<h2 class="gruppe-titel">Berichte</h2>')
-    teile.append('<div class="gruppe">')
     if len(berichte) == 0:
-        teile.append('<div class="leer"><span class="gross-icon">' + svg("dokument", 44, 1.5) + "</span>")
-        teile.append("<strong>Noch keine Berichte</strong>")
-        teile.append("<p>Sobald " + e(zustand["anzeigename"]) + " erfolgreich läuft, erscheinen die Berichte hier.</p></div>")
+        teile.append('<p class="fuss" style="margin-top:16px">Noch keine Berichte</p>')
+        return "".join(teile)
+
+    teile.append('<div class="gruppe">')
     for bericht in berichte:
         teile.append(bericht_zeile(bericht, ist_ungelesen(bericht, gelesen_bis)))
     teile.append("</div>")
@@ -289,7 +253,7 @@ def bericht_detail(bericht, modul_anzeigename):
     vorlesen = [bericht["titel"] + ".", bericht["kurzfassung"] + "."]
 
     if len(bericht["kennzahlen"]) > 0:
-        teile.append('<h2 class="gruppe-titel">Kennzahlen</h2><div class="kacheln">')
+        teile.append('<div class="kacheln" style="margin-top:16px">')
         for kennzahl in bericht["kennzahlen"]:
             teile.append('<div class="kachel"><small>' + e(kennzahl.get("name", "")) + "</small><strong>"
                          + e(kennzahl.get("wert", "")) + "</strong></div>")
@@ -297,7 +261,7 @@ def bericht_detail(bericht, modul_anzeigename):
         teile.append("</div>")
 
     if len(bericht["eintraege"]) > 0:
-        teile.append('<h2 class="gruppe-titel">Einträge</h2><div class="gruppe">')
+        teile.append('<div class="gruppe">')
         for eintrag in bericht["eintraege"]:
             teile.append(eintrag_zeile(eintrag))
             vorlesen.append(str(eintrag.get("titel", "")) + ". " + str(eintrag.get("text", "")))
@@ -343,7 +307,7 @@ def todos(offene, erledigte, zeige_erledigte):
     teile.append('<input type="hidden" name="erledigte" value="' + merker + '">')
     teile.append('<span class="kreis" aria-hidden="true"><span></span></span>')
     teile.append('<span class="zeile-inhalt" style="align-items:center"><span class="texte">')
-    teile.append('<input class="eingabe" type="text" name="inhalt" placeholder="Neue Aufgabe" aria-label="Neue Aufgabe" '
+    teile.append('<input class="eingabe" type="text" name="inhalt" placeholder="Neu" aria-label="Neue Aufgabe" '
                  'maxlength="300" required autocomplete="off">')
     teile.append('<input class="datum" type="date" name="faellig_am" aria-label="Fällig am (optional)" title="Fällig am (optional)">')
     teile.append("</span>")
@@ -356,14 +320,10 @@ def todos(offene, erledigte, zeige_erledigte):
             teile.append(todo_zeile(todo, merker))
     teile.append("</div>")
 
-    if len(offene) == 0:
-        teile.append('<div class="leer"><span class="gross-icon">' + svg("liste", 48, 1.4) + "</span>")
-        teile.append("<strong>Keine offenen Aufgaben</strong><p>Neue Aufgabe oben eintippen.</p></div>")
-
     if zeige_erledigte:
-        teile.append('<p class="fuss" style="margin-top:12px"><a class="textlink" href="/todos">Erledigte ausblenden</a></p>')
+        teile.append('<p class="fuss" style="margin-top:12px"><a class="textlink" href="/todos">Ausblenden</a></p>')
     elif len(erledigte) > 0:
-        teile.append('<p class="fuss" style="margin-top:12px"><a class="textlink" href="/todos?erledigte=1">Erledigte anzeigen ('
+        teile.append('<p class="fuss" style="margin-top:12px"><a class="textlink" href="/todos?erledigte=1">Erledigte ('
                      + str(len(erledigte)) + ")</a></p>")
 
     return "".join(teile)
@@ -406,6 +366,76 @@ def todo_zeile(todo, merker):
     return "".join(teile)
 
 
+# ---------------------------------------------------------------- Einkauf
+
+def einkauf(eintraege):
+    """
+    Eine einzige Liste wie in Erinnerungen: offene oben, darunter das Eingabefeld,
+    gekaufte ausgegraut ganz unten. Antippen des Kreises hakt ab bzw. holt zurück
+    """
+    offene = []
+    gekaufte = []
+    for eintrag in eintraege:
+        if eintrag["gekauft"]:
+            gekaufte.append(eintrag)
+        else:
+            offene.append(eintrag)
+
+    teile = ['<div class="leiste"></div><h1 class="gross">Einkauf</h1>']
+
+    teile.append('<div class="gruppe" style="border-radius:0;margin-top:12px">')
+    for eintrag in offene:
+        teile.append(einkauf_zeile(eintrag))
+
+    # neuer Artikel direkt in der Liste
+    teile.append('<form class="zeile einkauf" method="post" action="/einkauf" data-warten>')
+    teile.append('<span class="kreis" aria-hidden="true"><span></span></span>')
+    teile.append('<span class="zeile-inhalt"><span class="texte">')
+    teile.append('<input class="eingabe" type="text" name="artikel" placeholder="Neu" '
+                 'aria-label="Artikel hinzufügen" maxlength="120" required autocomplete="off" enterkeyhint="done">')
+    teile.append("</span>")
+    teile.append('<button class="klein-knopf" type="submit" aria-label="Hinzufügen" style="color:var(--accent)">'
+                 + svg("plus", 20, 2.2) + "</button>")
+    teile.append("</span></form>")
+
+    for eintrag in gekaufte:
+        teile.append(einkauf_zeile(eintrag))
+    teile.append("</div>")
+
+    if len(gekaufte) > 0:
+        teile.append('<form method="post" action="/einkauf/gekaufte-loeschen" data-warten>')
+        teile.append('<p class="fuss" style="margin-top:12px"><button class="textlink" type="submit">Gekaufte entfernen</button></p></form>')
+
+    return "".join(teile)
+
+
+def einkauf_zeile(eintrag):
+    nummer = str(int(eintrag["id"]))
+    gekauft = bool(eintrag["gekauft"])
+
+    if gekauft:
+        kreis_klasse = "kreis an"
+        beschriftung = eintrag["artikel"] + " – zurück auf die Liste"
+        titel_klasse = "titel gekauft"
+    else:
+        kreis_klasse = "kreis"
+        beschriftung = eintrag["artikel"] + " – gekauft"
+        titel_klasse = "titel"
+
+    teile = ['<div class="zeile einkauf">']
+    teile.append('<form class="leise" method="post" action="/einkauf/' + nummer + '/umschalten">')
+    teile.append('<button class="' + kreis_klasse + '" type="submit" aria-label="' + e(beschriftung) + '"><span></span></button></form>')
+    teile.append('<span class="zeile-inhalt"><span class="texte">')
+    teile.append('<span class="' + titel_klasse + '">' + e(eintrag["artikel"]) + "</span></span>")
+    # löschen nur bei gekauften, wie bei den Todos - offene Zeilen bleiben ganz ruhig
+    if gekauft:
+        teile.append('<form class="leise" method="post" action="/einkauf/' + nummer + '/loeschen">')
+        teile.append('<button class="klein-knopf" type="submit" aria-label="' + e(eintrag["artikel"]) + ' löschen">'
+                     + svg("muell", 20) + "</button></form>")
+    teile.append("</span></div>")
+    return "".join(teile)
+
+
 # ---------------------------------------------------------------- Kosten
 
 def runde_obergrenze(wert):
@@ -440,8 +470,7 @@ def kosten(verbrauch, verlauf, namen):
     teile.append('<p class="riesig">' + fmt.zahl(gesamt) + "</p>")
     teile.append('<div class="fortschritt" role="img" aria-label="' + str(int(round(prozent)))
                  + ' Prozent vom Tageslimit"><div style="width:' + str(round(breite, 1)) + '%"></div></div>')
-    teile.append('<p class="fuss" style="margin:8px 0 0">' + str(int(round(prozent))) + " % vom Tageslimit ("
-                 + fmt.zahl(budget) + ")</p></section>")
+    teile.append('<p class="fuss" style="margin:8px 0 0">' + str(int(round(prozent))) + " % vom Tageslimit</p></section>")
 
     teile.append(kosten_diagramm(verlauf))
     teile.append(kosten_pro_modul(verbrauch["pro_modul"], namen))
@@ -469,7 +498,7 @@ def kosten_diagramm(verlauf):
     oben = runde_obergrenze(groesster)
     hoehe_px = 135
 
-    teile = ['<section class="karte"><p class="fuss" style="margin:0">Ø pro Tag, letzte 14 Tage</p>']
+    teile = ['<section class="karte"><p class="fuss" style="margin:0">Ø pro Tag</p>']
     teile.append('<p style="margin:0;font-size:22px;line-height:28px;font-weight:600">' + fmt.zahl(schnitt) + "</p>")
     teile.append('<figure class="diagramm" role="img" aria-label="Tokens pro Tag der letzten 14 Tage, höchster Wert '
                  + fmt.zahl(groesster) + '" style="margin-left:0;margin-right:0">')
@@ -497,37 +526,27 @@ def kosten_diagramm(verlauf):
 
 def kosten_pro_modul(pro_modul, namen):
     mit_verbrauch = []
-    verbraucht_namen = []
     for zeile in pro_modul:
         menge = int(zeile["tokens_ein"] or 0) + int(zeile["tokens_aus"] or 0)
         if menge > 0:
             mit_verbrauch.append({"name": namen.get(zeile["modul"], zeile["modul"]), "menge": menge})
-            verbraucht_namen.append(zeile["modul"])
     mit_verbrauch.sort(key=lambda eintrag: eintrag["menge"], reverse=True)
 
-    uebrige = 0
-    for name in namen:
-        if name not in verbraucht_namen:
-            uebrige = uebrige + 1
+    if len(mit_verbrauch) == 0:
+        return ""
 
     teile = ['<h2 class="gruppe-titel">Heute nach Modul</h2><div class="gruppe">']
     for eintrag in mit_verbrauch:
         teile.append(werte_zeile(eintrag["name"], fmt.zahl(eintrag["menge"])))
-    if uebrige > 0:
-        if len(mit_verbrauch) == 0:
-            teile.append(werte_zeile("Alle Module (" + str(uebrige) + ")", "0"))
-        else:
-            teile.append(werte_zeile("Übrige Module (" + str(uebrige) + ")", "0"))
     teile.append("</div>")
     return "".join(teile)
 
 
 # ---------------------------------------------------------------- Einstellungen
 
-def einstellungen(akzent, version, planer_laeuft, anzahl_module):
+def einstellungen(akzent, version, planer_laeuft):
     teile = ['<div class="leiste"></div><h1 class="gross">Einstellungen</h1>']
 
-    teile.append('<h2 class="gruppe-titel">Darstellung</h2>')
     teile.append('<div class="gruppe" style="padding:14px 16px 16px"><p class="titel" style="margin:0 0 12px">Akzentfarbe</p>')
     teile.append('<form method="post" action="/einstellungen/akzent" class="punkte" role="radiogroup" aria-label="Akzentfarbe">')
     for farbe in AKZENTFARBEN:
@@ -543,17 +562,15 @@ def einstellungen(akzent, version, planer_laeuft, anzahl_module):
                      + '" role="radio" aria-checked="' + gewaehlt + '" aria-label="' + farbe["anzeige"]
                      + '" style="background:' + farbe["punkt"] + ";--ring:" + farbe["punkt"] + '">' + haken + "</button>")
     teile.append("</form></div>")
-    teile.append('<p class="fuss">Gilt für diesen Browser bzw. dieses Home-Bildschirm-Symbol.</p>')
 
     if planer_laeuft:
         planer_text = '<span class="lampe gut">läuft</span>'
     else:
         planer_text = '<span class="lampe schlecht">aus</span>'
 
-    teile.append('<h2 class="gruppe-titel">Server</h2><div class="gruppe">')
+    teile.append('<div class="gruppe" style="margin-top:24px">')
     teile.append(werte_zeile("Planer", planer_text))
-    teile.append(werte_zeile("Module", str(anzahl_module)))
-    teile.append(werte_zeile("Server-Version", e(version)))
+    teile.append(werte_zeile("Version", e(version)))
     teile.append("</div>")
 
     teile.append('<div class="gruppe" style="margin-top:32px"><a class="zeile" href="/abmelden">'

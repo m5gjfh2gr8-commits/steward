@@ -23,6 +23,8 @@ PFADE = {
     "lautsprecher": '<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
     "neu_laden": '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/>',
     "plus": '<path d="M12 5v14M5 12h14"/>',
+    "korb": '<path d="M3.5 9.5h17l-1.7 9.1a2 2 0 0 1-2 1.6H7.2a2 2 0 0 1-2-1.6z"/>'
+            '<path d="M8.5 9.5L11 4M15.5 9.5L13 4M9.5 13.5v3M14.5 13.5v3"/>',
     "muell": '<path d="M4.5 6.5h15M9.5 6.5V4.5h5v2M6.5 6.5l1 13h9l1-13"/>',
     "extern": '<path d="M7 17L17 7M8.5 7H17v8.5"/>',
     "haken": '<path d="M5 12.5l4.5 4.5L19 7"/>',

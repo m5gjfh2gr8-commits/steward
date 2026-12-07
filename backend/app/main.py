@@ -14,7 +14,7 @@ from app import VERSION, datenbank, planer
 from app.config import EINSTELLUNGEN
 from app.dienste.kosten import BudgetErschoepft
 from app.llm.basis import ModellFehler
-from app.router import chat, module, profil, system, tasks, web
+from app.router import chat, einkauf, module, profil, system, tasks, web
 
 
 @asynccontextmanager
@@ -46,6 +46,7 @@ anwendung.include_router(system.router)
 anwendung.include_router(module.router)
 anwendung.include_router(chat.router)
 anwendung.include_router(tasks.router)
+anwendung.include_router(einkauf.router)
 anwendung.include_router(profil.router)
 anwendung.include_router(web.router)
 

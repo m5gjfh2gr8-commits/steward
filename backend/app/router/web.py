@@ -20,7 +20,7 @@ from app import VERSION, planer
 from app.bots import verzeichnis
 from app.config import EINSTELLUNGEN
 from app.dienste import berichte as berichte_dienst
-from app.dienste import kosten, todos
+from app.dienste import einkauf, kosten, todos
 from app.web import icons, seiten
 from app.web.gestaltung import akzent_pruefen, seite
 
@@ -99,7 +99,6 @@ def modul_detail(name: str, ergebnis: str = "",
     zustand = berichte_dienst.zustand_von_modul(modul)
     inhalt = seiten.modul_detail(
         zustand,
-        planer.naechster_lauf(name),
         berichte_dienst.berichte_von_modul(name, 30),
         berichte_dienst.gelesen_holen(name),
         ergebnis,
@@ -209,6 +208,53 @@ def todo_loeschen(todo_id: int, erledigte: str = Form(default="0"), steward_key:
     return zurueck_zu(todos_ziel(erledigte))
 
 
+# ---------------------------------------------------------------- Einkauf
+
+@router.get("/einkauf")
+def einkauf_liste(steward_key: str = Cookie(default=None), steward_akzent: str = Cookie(default=None)):
+    if not key_stimmt(steward_key):
+        return zur_anmeldung()
+
+    inhalt = seiten.einkauf(einkauf.liste_holen())
+    return seite(inhalt, "Einkauf – Steward", steward_akzent, tab="einkauf", weiss=True)
+
+
+@router.post("/einkauf")
+def einkauf_anlegen(artikel: str = Form(default=""), steward_key: str = Cookie(default=None)):
+    if not key_stimmt(steward_key):
+        return zur_anmeldung()
+
+    einkauf.anlegen(artikel)
+    return zurueck_zu("/einkauf")
+
+
+@router.post("/einkauf/{eintrag_id}/umschalten")
+def einkauf_umschalten(eintrag_id: int, steward_key: str = Cookie(default=None)):
+    if not key_stimmt(steward_key):
+        return zur_anmeldung()
+
+    einkauf.umschalten(eintrag_id)
+    return zurueck_zu("/einkauf")
+
+
+@router.post("/einkauf/{eintrag_id}/loeschen")
+def einkauf_loeschen(eintrag_id: int, steward_key: str = Cookie(default=None)):
+    if not key_stimmt(steward_key):
+        return zur_anmeldung()
+
+    einkauf.loeschen(eintrag_id)
+    return zurueck_zu("/einkauf")
+
+
+@router.post("/einkauf/gekaufte-loeschen")
+def einkauf_gekaufte_loeschen(steward_key: str = Cookie(default=None)):
+    if not key_stimmt(steward_key):
+        return zur_anmeldung()
+
+    einkauf.gekaufte_loeschen()
+    return zurueck_zu("/einkauf")
+
+
 # ---------------------------------------------------------------- Kosten
 
 # nicht /kosten - das ist schon die JSON-Adresse für die App (router/system.py)
@@ -233,7 +279,7 @@ def einstellungen_seite(steward_key: str = Cookie(default=None), steward_akzent:
         return zur_anmeldung()
 
     akzent = akzent_pruefen(steward_akzent)
-    inhalt = seiten.einstellungen(akzent, VERSION, planer.laeuft(), len(verzeichnis.alle()))
+    inhalt = seiten.einstellungen(akzent, VERSION, planer.laeuft())
     return seite(inhalt, "Einstellungen – Steward", akzent, tab="einstellungen")
 
 

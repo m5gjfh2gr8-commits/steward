@@ -103,3 +103,31 @@ brauchst du nicht für die Sicherheit, sondern weil iOS darauf besteht.
 
 - [ ] Der Steward-Key gehört in die **Keychain**, nicht in `UserDefaults`
       (umgesetzt in `Dienste/Schluesselbund.swift`)
+
+## 11. Laufende Kontrolle: Systemcheck
+
+Der Systemcheck läuft jede Stunde (Minute 5) und schaut neben den Modulen auch auf
+den Server selbst (`backend/app/dienste/sicherheitscheck.py`). Alles nur lesend,
+ohne root:
+
+| Prüfung | Meldet |
+|---|---|
+| SSH-Logins (24 h) | **hoch:** Login oder Versuche von einer Adresse außerhalb von Heimnetz/Tailscale · **mittel:** fehlgeschlagene Versuche aus dem Heimnetz |
+| sudo | **mittel:** falsche Passwörter |
+| CPU | **hoch:** Prozess mit typischem Miner-Namen (xmrig, kinsing, …) · **mittel:** 15-Minuten-Schnitt ≥ 90 %, mit den größten Verbrauchern |
+| Arbeitsspeicher | **mittel:** ≥ 95 % belegt |
+| Offene Ports | **mittel:** TCP-Port aus dem Heimnetz erreichbar, der nicht in `STEWARD_ERLAUBTE_PORTS` steht (Standard `22`; 127.0.0.1 und Tailnet zählen nicht) |
+| Firewall | **hoch:** ufw ist aus |
+| Benutzerkonten | **hoch:** zweites Konto mit UID 0 oder ein Konto mit Login, das nicht in `STEWARD_BEKANNTE_BENUTZER` steht (Standard `lorenz`) |
+| Updates | **mittel:** offene Sicherheitsupdates, Neustart nötig |
+
+Bei einer hohen Meldung heißt der Bericht „Sicherheitswarnung" und die Meldung steht
+in der Modul-Übersicht ganz vorne. Logins werden über 24 Stunden ausgewertet, eine
+Meldung bleibt also bis zu einen Tag sichtbar.
+
+Damit Steward die Logins lesen darf, ist der Dienst in der Gruppe `systemd-journal`
+(`SupplementaryGroups` in `steward.service`). Fehlt das, steht im Bericht
+„Nicht prüfbar: Logins".
+
+- [ ] Kurzfassung des Systemchecks ab und zu anschauen
+- [ ] Neuen Benutzer mit Login angelegt? → in `STEWARD_BEKANNTE_BENUTZER` eintragen

@@ -31,6 +31,7 @@ STANDARD_AKZENT = "blau"
 TABS = [
     {"name": "module", "anzeige": "Module", "ziel": "/", "icon": "raster"},
     {"name": "todos", "anzeige": "Todos", "ziel": "/todos", "icon": "liste"},
+    {"name": "einkauf", "anzeige": "Einkauf", "ziel": "/einkauf", "icon": "korb"},
     {"name": "kosten", "anzeige": "Kosten", "ziel": "/verbrauch", "icon": "balken"},
     {"name": "einstellungen", "anzeige": "Einstellungen", "ziel": "/einstellungen", "icon": "zahnrad"},
 ]
@@ -177,6 +178,9 @@ form.leise{display:contents}
 .zeile.todo{align-items:flex-start}
 .zeile.todo .texte .titel.erledigt{color:var(--label2)}
 .unter.ueberfaellig{color:var(--red)}
+.zeile.einkauf{align-items:center}
+.zeile.einkauf .kreis{align-self:center}
+.zeile.einkauf .titel.gekauft{color:var(--label2);text-decoration:line-through}
 .klein-knopf{width:36px;height:36px;display:flex;align-items:center;justify-content:center;color:var(--label2);flex:none;margin:-6px 0}
 
 /* Farbpunkte */

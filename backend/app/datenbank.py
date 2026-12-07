@@ -70,6 +70,14 @@ CREATE TABLE IF NOT EXISTS gelesen_bis (
     zeitpunkt TEXT NOT NULL
 );
 
+-- Einkaufsliste: nur Artikel und ob er schon gekauft ist, sonst nichts
+CREATE TABLE IF NOT EXISTS einkauf (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    artikel TEXT NOT NULL,
+    gekauft INTEGER NOT NULL DEFAULT 0,
+    erstellt_am TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS interessen (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     stichwort TEXT NOT NULL UNIQUE,

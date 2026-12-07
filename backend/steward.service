@@ -24,6 +24,9 @@ Wants=network-online.target
 Type=simple
 User=steward
 Group=steward
+# Lesend ins systemd-Journal schauen dürfen - der Sicherheits-Check im Systemcheck
+# wertet daraus die SSH-Logins und sudo-Fehler aus. Schreiben kann die Gruppe dort nichts
+SupplementaryGroups=systemd-journal
 WorkingDirectory=/opt/steward/backend
 
 # Der API-Key und der Anthropic-Key liegen hier, nicht im Projektordner

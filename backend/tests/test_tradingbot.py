@@ -133,7 +133,7 @@ def test_pause_steht_ganz_oben(statusdatei):
     bericht = tradingbot.Tradingbot().lauf()
 
     assert bericht.titel == "Handel pausiert"
-    assert bericht.eintraege[0]["titel"] == "Handel pausiert (Circuit Breaker)"
+    assert bericht.eintraege[0]["titel"] == "Handel pausiert"
     assert "Tagesverlust" in bericht.eintraege[0]["text"]
 
 
@@ -146,7 +146,7 @@ def test_warnungen_im_titel(statusdatei):
     bericht = tradingbot.Tradingbot().lauf()
 
     assert bericht.titel == "1 Warnung"
-    assert bericht.eintraege[0]["titel"] == "Warnung: feed"
+    assert bericht.eintraege[0]["titel"] == "Kursdaten fehlen"
 
 
 def test_ohne_positionen(statusdatei):
@@ -162,8 +162,8 @@ def test_ohne_positionen(statusdatei):
 
     assert bericht.titel == "Alles ruhig"
     assert bericht.kurzfassung == "Sleeve +2,4 % · 0 offene Positionen"
-    assert bericht.eintraege[0]["titel"] == "Noch keine offenen Positionen"
-    assert "3 qualifiziert" in bericht.eintraege[0]["text"]
+    assert bericht.eintraege[0]["titel"] == "Keine Positionen"
+    assert "3 Kandidaten warten" in bericht.eintraege[0]["text"]
 
 
 def test_fehlende_datei_ist_ein_fehler(statusdatei):

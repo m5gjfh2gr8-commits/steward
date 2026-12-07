@@ -61,7 +61,7 @@ def test_abmelden_loescht_das_cookie(angemeldet):
     assert angemeldet.get("/", follow_redirects=False).status_code == 303
 
 
-@pytest.mark.parametrize("adresse", ["/todos", "/verbrauch", "/einstellungen", "/modul/testmodul", "/bericht/1"])
+@pytest.mark.parametrize("adresse", ["/todos", "/einkauf", "/verbrauch", "/einstellungen", "/modul/testmodul", "/bericht/1"])
 def test_alle_seiten_brauchen_anmeldung(klient, adresse):
     antwort = klient.get(adresse, follow_redirects=False)
     assert antwort.status_code == 303
@@ -69,7 +69,9 @@ def test_alle_seiten_brauchen_anmeldung(klient, adresse):
 
 
 @pytest.mark.parametrize("adresse", ["/modul/testmodul/lauf", "/todos", "/todos/1/umschalten",
-                                     "/todos/1/loeschen", "/einstellungen/akzent"])
+                                     "/todos/1/loeschen", "/einkauf", "/einkauf/1/umschalten",
+                                     "/einkauf/1/loeschen", "/einkauf/gekaufte-loeschen",
+                                     "/einstellungen/akzent"])
 def test_formulare_brauchen_anmeldung(klient, adresse):
     antwort = klient.post(adresse, follow_redirects=False)
     assert antwort.status_code == 303
@@ -106,9 +108,8 @@ def test_modul_detail_und_jetzt_ausfuehren(angemeldet):
     assert antwort.headers["location"] == "/modul/testmodul?ergebnis=ok"
 
     seite = angemeldet.get("/modul/testmodul?ergebnis=ok")
-    assert "Lauf fertig" in seite.text
+    assert "Fertig" in seite.text
     assert "Testbericht" in seite.text
-    assert "Letzter Lauf" in seite.text
 
 
 def test_fehlgeschlagener_lauf_zeigt_den_grund(angemeldet):
@@ -189,8 +190,7 @@ def test_todo_anlegen_abhaken_loeschen(angemeldet):
     assert todos.einzeln_holen(todo["id"])["erledigt"] == 1
 
     seite = angemeldet.get("/todos")
-    assert "Erledigte anzeigen (1)" in seite.text
-    assert "Keine offenen Aufgaben" in seite.text
+    assert "Erledigte (1)" in seite.text
 
     seite = angemeldet.get("/todos?erledigte=1")
     assert "Bewerbung abschicken" in seite.text
@@ -217,7 +217,7 @@ def test_kosten_seite(angemeldet, fake_modell):
     assert "Tokens heute" in seite.text
     assert "Modellmodul" in seite.text
     assert "150" in seite.text                    # 100 ein + 50 aus vom Fake-Modell
-    assert "Übrige Module (2)" in seite.text
+    assert "Testmodul" not in seite.text          # Module ohne Verbrauch stehen nicht da
 
 
 def test_akzentfarbe_waehlen(angemeldet):

@@ -33,6 +33,17 @@ def zahl_aus_umgebung(name, standard):
         return standard
 
 
+def liste_aus_umgebung(name, standard=""):
+    """Eingabe: Name einer Variable mit Komma-Liste, z.B. "22,443". Ausgabe: Liste ohne Leerzeichen"""
+    text = text_aus_umgebung(name, standard)
+    ergebnis = []
+    for teil in text.split(","):
+        sauber = teil.strip()
+        if sauber != "":
+            ergebnis.append(sauber)
+    return ergebnis
+
+
 def schalter_aus_umgebung(name, standard=False):
     rohwert = text_aus_umgebung(name).lower()
     if rohwert == "":
@@ -64,6 +75,12 @@ class Einstellungen:
 
         # Statusdatei, die der Tradingbot (eigenes Projekt am selben Server) alle 15 Minuten schreibt
         self.tradingbot_status_pfad = text_aus_umgebung("STEWARD_TRADINGBOT_STATUS", "/opt/trading-bot/data/steward_status.json")
+
+        # Sicherheits-Check im Systemcheck:
+        # Benutzerkonten mit Login, die es am Server geben darf (alle anderen werden gemeldet)
+        self.bekannte_benutzer = liste_aus_umgebung("STEWARD_BEKANNTE_BENUTZER", "lorenz")
+        # TCP-Ports, die von außen (WLAN/LAN) erreichbar sein dürfen - Tailscale und 127.0.0.1 zählen nicht
+        self.erlaubte_ports = liste_aus_umgebung("STEWARD_ERLAUBTE_PORTS", "22")
 
         # Planer abdrehbar, praktisch zum Entwickeln
         self.planer_an = schalter_aus_umgebung("STEWARD_PLANER_AN", True)
