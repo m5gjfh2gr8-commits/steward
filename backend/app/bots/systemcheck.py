@@ -41,14 +41,14 @@ class SystemCheck(Modul):
         bericht = Bericht(titel="Systemcheck")
 
         # Reihenfolge = Reihenfolge der Kacheln in der App, je zwei nebeneinander
-        bericht.kennzahl_dazu("Module auffällig", len(auffaellige))
-        bericht.kennzahl_dazu("Platte frei", platz_text(platz))
-        bericht.kennzahl_dazu("CPU (15 min)", sicherheit.kennzahlen.get("CPU (15 min)", "–"))
-        bericht.kennzahl_dazu("RAM belegt", sicherheit.kennzahlen.get("RAM belegt", "–"))
-        bericht.kennzahl_dazu("Logins 24 h", sicherheit.kennzahlen.get("Logins 24 h", "–"))
-        bericht.kennzahl_dazu("Fehl-Logins 24 h", sicherheit.kennzahlen.get("Fehl-Logins 24 h", "–"))
-        bericht.kennzahl_dazu("Datenbank", str(db_groesse) + " MB")
-        bericht.kennzahl_dazu("Tokens heute", verbrauch["tokens_gesamt"])
+        bericht.kennzahl_dazu("Module mit Problem", len(auffaellige))
+        bericht.kennzahl_dazu("Speicher frei", platz_text(platz))
+        bericht.kennzahl_dazu("Prozessor-Last", sicherheit.kennzahlen.get("Prozessor-Last", "–"))
+        bericht.kennzahl_dazu("Arbeitsspeicher", sicherheit.kennzahlen.get("Arbeitsspeicher", "–"))
+        bericht.kennzahl_dazu("Anmeldungen 24 h", sicherheit.kennzahlen.get("Anmeldungen 24 h", "–"))
+        bericht.kennzahl_dazu("Fehlversuche 24 h", sicherheit.kennzahlen.get("Fehlversuche 24 h", "–"))
+        bericht.kennzahl_dazu("Steward-Daten", komma(db_groesse) + " MB")
+        bericht.kennzahl_dazu("KI-Tokens heute", verbrauch["tokens_gesamt"])
 
         # Einträge: Wichtiges zuerst
         for problem in sicherheit.sortierte_probleme():
@@ -59,13 +59,13 @@ class SystemCheck(Modul):
 
         platz_knapp = platz is not None and platz < 2
         if platz_knapp:
-            bericht.eintrag_dazu(titel="Plattenplatz knapp", text=str(platz) + " GB frei")
+            bericht.eintrag_dazu(titel="Speicher fast voll", text=komma(platz) + " GB frei")
 
         if len(sicherheit.nicht_pruefbar) > 0:
             bericht.eintrag_dazu(titel="Nicht prüfbar", text="\n".join(sicherheit.nicht_pruefbar))
 
         if len(sicherheit.logins) > 0:
-            bericht.eintrag_dazu(titel="Logins (24 h)", text="\n".join(sicherheit.logins[-10:]))
+            bericht.eintrag_dazu(titel="Anmeldungen (24 h)", text="\n".join(sicherheit.logins[-10:]))
 
         titel_und_kurzfassung(bericht, sicherheit, auffaellige, platz_knapp)
         return bericht
@@ -88,11 +88,11 @@ def titel_und_kurzfassung(bericht, sicherheit, auffaellige, platz_knapp):
 
     teile = []
     if len(auffaellige) > 0:
-        teile.append(anzahl_text(len(auffaellige), "Modul auffällig", "Module auffällig"))
+        teile.append(anzahl_text(len(auffaellige), "Modul mit Problem", "Module mit Problem"))
     for problem in sicherheit.sortierte_probleme():
         teile.append(problem["titel"])
     if platz_knapp:
-        teile.append("Plattenplatz knapp")
+        teile.append("Speicher fast voll")
 
     if len(teile) > 0:
         bericht.titel = "Bitte ansehen"
@@ -139,7 +139,12 @@ def module_pruefen(eigener_name):
 def platz_text(platz):
     if platz is None:
         return "–"
-    return str(platz) + " GB"
+    return komma(platz) + " GB"
+
+
+def komma(zahl):
+    """3.0 -> 3,0 - Dezimalkomma wie überall sonst in der App"""
+    return str(zahl).replace(".", ",")
 
 
 def platzangabe():

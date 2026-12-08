@@ -7,6 +7,7 @@ kommt, geht durch e(), damit nichts davon als HTML ausgeführt wird
 """
 
 import html
+import re
 from datetime import timedelta
 
 from app.web import format as fmt
@@ -42,6 +43,51 @@ def link_anzeige(link):
     """https://finance.yahoo.com/quote/ABC wird zu finance.yahoo.com"""
     ohne_schema = link.split("://", 1)[1]
     return ohne_schema.split("/", 1)[0]
+
+
+# Zahl mit Vorzeichen am Ende eines Titels, z.B. "ASTS +6,1 %"
+WERT_AM_ENDE = re.compile(r"^(.*?)([+-]\d[\d.,]*\s?(?:%|\$)?)$")
+
+# Wörter in einem Berichtstitel, bei denen die Statuszeile rot bzw. orange wird
+TITEL_ROT = ["warnung", "pausiert", "fehler"]
+TITEL_ORANGE = ["bitte ansehen"]
+
+
+def vorzeichen_klasse(wert):
+    """+1,8 % -> grün, -2,3 % -> rot, alles andere (0, –, Text) bleibt neutral"""
+    text = str(wert).strip()
+    if len(text) < 2 or not text[1].isdigit():
+        return ""
+    ohne_null = text[1:].replace("0", "").replace(",", "").replace(".", "").replace("%", "").replace("$", "").strip()
+    if ohne_null == "":
+        return ""    # +0,0 % ist weder gut noch schlecht
+    if text[0] == "+":
+        return "gut"
+    if text[0] == "-":
+        return "schlecht"
+    return ""
+
+
+def titel_mit_farbe(titel):
+    """Färbt nur die Zahl am Ende: "ASTS +6,1 %" -> ASTS in normal, +6,1 % in grün"""
+    treffer = WERT_AM_ENDE.match(str(titel))
+    if treffer is None:
+        return e(titel)
+    klasse = vorzeichen_klasse(treffer.group(2))
+    if klasse == "":
+        return e(titel)
+    return e(treffer.group(1)) + '<span class="' + klasse + '">' + e(treffer.group(2)) + "</span>"
+
+
+def titel_klasse(titel):
+    klein = str(titel).lower()
+    for wort in TITEL_ROT:
+        if wort in klein:
+            return "schlecht"
+    for wort in TITEL_ORANGE:
+        if wort in klein:
+            return "mittelmaessig"
+    return ""
 
 
 def chevron():
@@ -169,15 +215,36 @@ def ist_ungelesen(bericht, gelesen_bis):
     return bericht["zeitpunkt"] > gelesen_bis
 
 
+# wie viele frühere Berichte unter dem aktuellen stehen
+FRUEHERE_BERICHTE = 10
+
+
 def modul_detail(zustand, berichte, gelesen_bis, ergebnis):
+    """
+    Zeigt gleich den neuesten Bericht (Kacheln + Einträge), darunter kompakt die früheren.
+    So sieht man beim Öffnen sofort, was los ist, ohne noch einmal tippen zu müssen
+    """
     name = zustand["name"]
 
     teile = ['<div class="leiste">' + zurueck_knopf("/", "Zurück zu Module") + '<div class="rechts">']
+    if len(berichte) > 0:
+        teile.append('<button class="rund" id="vorlesen" type="button" aria-label="Vorlesen" title="Vorlesen">'
+                     + svg("lautsprecher", 22) + "</button>")
     teile.append('<form method="post" action="/modul/' + e(name) + '/lauf" data-warten>')
     teile.append('<button class="rund" type="submit" aria-label="Jetzt ausführen" title="Jetzt ausführen">'
                  + svg("abspielen", 18) + "</button></form>")
     teile.append("</div></div>")
     teile.append('<h1 class="gross">' + e(zustand["anzeigename"]) + "</h1>")
+
+    if len(berichte) > 0:
+        neuester = berichte[0]
+        klasse = titel_klasse(neuester["titel"])
+        if klasse == "":
+            titel_html = e(neuester["titel"])
+        else:
+            titel_html = '<span class="lampe ' + klasse + '">' + e(neuester["titel"]) + "</span>"
+        teile.append('<p class="status">' + titel_html + " · "
+                     + e(fmt.zeitpunkt_lang(neuester["zeitpunkt"])) + "</p>")
 
     if ergebnis in LAUF_MELDUNGEN:
         meldung = LAUF_MELDUNGEN[ergebnis]
@@ -187,20 +254,25 @@ def modul_detail(zustand, berichte, gelesen_bis, ergebnis):
             teile.append('<div class="hinweis" role="status"><span class="gut">' + svg("haken", 20, 2.6)
                          + "</span>" + e(meldung["text"]) + "</div>")
 
-    # nur wenn der letzte Lauf schiefging: der Grund, sonst nichts
+    # nur wenn der letzte Lauf schiefging: der Grund
     lauf = zustand["letzter_lauf"]
     if lauf is not None and lauf["status"] == "fehler" and lauf["meldung"] != "":
         teile.append('<div class="hinweis fehler">' + svg("warnung", 20) + e(lauf["meldung"]) + "</div>")
 
-    # Berichte
     if len(berichte) == 0:
         teile.append('<p class="fuss" style="margin-top:16px">Noch keine Berichte</p>')
         return "".join(teile)
 
-    teile.append('<div class="gruppe">')
-    for bericht in berichte:
-        teile.append(bericht_zeile(bericht, ist_ungelesen(bericht, gelesen_bis)))
-    teile.append("</div>")
+    inhalt, vorlesen = bericht_inhalt(berichte[0])
+    teile.append(inhalt)
+    teile.append('<div id="vorlesetext" hidden>' + e(" ".join(vorlesen)) + "</div>")
+
+    fruehere = berichte[1:FRUEHERE_BERICHTE + 1]
+    if len(fruehere) > 0:
+        teile.append('<h2 class="gruppe-titel">Früher</h2><div class="gruppe">')
+        for bericht in fruehere:
+            teile.append(bericht_zeile(bericht, ist_ungelesen(bericht, gelesen_bis)))
+        teile.append("</div>")
 
     return "".join(teile)
 
@@ -250,12 +322,29 @@ def bericht_detail(bericht, modul_anzeigename):
     if bericht["kurzfassung"] != "":
         teile.append('<p class="kurz">' + e(bericht["kurzfassung"]) + "</p>")
 
+    inhalt, vorlesen = bericht_inhalt(bericht)
+    teile.append(inhalt)
+    teile.append('<div id="vorlesetext" hidden>' + e(" ".join(vorlesen)) + "</div>")
+    return "".join(teile)
+
+
+def bericht_inhalt(bericht):
+    """
+    Kacheln und Einträge eines Berichts - steht auf der Modul-Seite und im Bericht-Detail
+    Ausgabe: (HTML, Liste der Sätze zum Vorlesen)
+    """
+    teile = []
     vorlesen = [bericht["titel"] + ".", bericht["kurzfassung"] + "."]
 
     if len(bericht["kennzahlen"]) > 0:
         teile.append('<div class="kacheln" style="margin-top:16px">')
         for kennzahl in bericht["kennzahlen"]:
-            teile.append('<div class="kachel"><small>' + e(kennzahl.get("name", "")) + "</small><strong>"
+            klasse = vorzeichen_klasse(kennzahl.get("wert", ""))
+            if klasse == "":
+                strong = "<strong>"
+            else:
+                strong = '<strong class="' + klasse + '">'
+            teile.append('<div class="kachel"><small>' + e(kennzahl.get("name", "")) + "</small>" + strong
                          + e(kennzahl.get("wert", "")) + "</strong></div>")
             vorlesen.append(str(kennzahl.get("name", "")) + ": " + str(kennzahl.get("wert", "")) + ".")
         teile.append("</div>")
@@ -267,8 +356,7 @@ def bericht_detail(bericht, modul_anzeigename):
             vorlesen.append(str(eintrag.get("titel", "")) + ". " + str(eintrag.get("text", "")))
         teile.append("</div>")
 
-    teile.append('<div id="vorlesetext" hidden>' + e(" ".join(vorlesen)) + "</div>")
-    return "".join(teile)
+    return "".join(teile), vorlesen
 
 
 def eintrag_zeile(eintrag):
@@ -276,7 +364,7 @@ def eintrag_zeile(eintrag):
     text = str(eintrag.get("text", ""))
 
     inneres = ('<span class="zeile-inhalt"><span class="texte">'
-               + '<span class="titel fett">' + e(eintrag.get("titel", "")) + "</span>")
+               + '<span class="titel fett">' + titel_mit_farbe(eintrag.get("titel", "")) + "</span>")
     if text != "":
         inneres = inneres + '<span class="unter mehrzeilig">' + e(text) + "</span>"
     if link != "":

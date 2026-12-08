@@ -278,8 +278,8 @@ def logins_bewerten(ergebnis, ausgewertet):
     fehlversuche = ausgewertet["fehlversuche"]
     sudo_fehler = ausgewertet["sudo_fehler"]
 
-    ergebnis.kennzahlen["Logins 24 h"] = str(len(erfolge))
-    ergebnis.kennzahlen["Fehl-Logins 24 h"] = str(len(fehlversuche) + len(sudo_fehler))
+    ergebnis.kennzahlen["Anmeldungen 24 h"] = str(len(erfolge))
+    ergebnis.kennzahlen["Fehlversuche 24 h"] = str(len(fehlversuche) + len(sudo_fehler))
 
     # erfolgreiche Logins: von außen ist das der Ernstfall
     for erfolg in erfolge:
@@ -288,7 +288,7 @@ def logins_bewerten(ergebnis, ausgewertet):
                  + " (" + erfolg["adresse"] + ")")
         ergebnis.logins.append(zeile)
         if not ist_vertraut(erfolg["adresse"]):
-            ergebnis.problem(HOCH, "Login von fremder Adresse",
+            ergebnis.problem(HOCH, "Anmeldung von fremder Adresse",
                              zeile + "\nNicht du? Server vom Netz nehmen.")
 
     # fehlgeschlagene Versuche, nach Herkunft getrennt
@@ -301,12 +301,12 @@ def logins_bewerten(ergebnis, ausgewertet):
             von_aussen.append(versuch)
 
     if len(von_aussen) > 0:
-        ergebnis.problem(HOCH, str(len(von_aussen)) + " Login-Versuche aus dem Internet",
+        ergebnis.problem(HOCH, str(len(von_aussen)) + " Anmeldeversuche aus dem Internet",
                          "SSH ist von außen erreichbar - Portweiterleitung im Router prüfen.\n"
                          + versuche_text(von_aussen))
 
     if len(von_innen) > 0:
-        ergebnis.problem(MITTEL, str(len(von_innen)) + " fehlgeschlagene SSH-Logins",
+        ergebnis.problem(MITTEL, str(len(von_innen)) + " fehlgeschlagene Anmeldungen",
                          versuche_text(von_innen))
 
     if len(sudo_fehler) > 0:
@@ -314,13 +314,13 @@ def logins_bewerten(ergebnis, ausgewertet):
         for fehler in sudo_fehler:
             if fehler["benutzer"] not in benutzer:
                 benutzer.append(fehler["benutzer"])
-        ergebnis.problem(MITTEL, str(len(sudo_fehler)) + " falsche sudo-Passwörter",
+        ergebnis.problem(MITTEL, str(len(sudo_fehler)) + " falsche Admin-Passwörter",
                          ", ".join(benutzer) + " · zuletzt " + zeit_lokal(sudo_fehler[-1]["zeit"]))
 
     if len(fehlversuche) == 0 and len(sudo_fehler) == 0:
-        ergebnis.geprueft.append("Keine fehlgeschlagenen Logins (24 h)")
+        ergebnis.geprueft.append("Keine fehlgeschlagenen Anmeldungen (24 h)")
     if len(erfolge) > 0 and ergebnis.anzahl(HOCH) == 0:
-        ergebnis.geprueft.append("Alle Logins aus Heimnetz oder Tailscale")
+        ergebnis.geprueft.append("Alle Anmeldungen aus Heimnetz oder Tailscale")
 
 
 def versuche_text(versuche):
@@ -479,10 +479,10 @@ def cpu_bewerten(ergebnis, last_15_prozent, auslastung_jetzt, top, verdaechtige)
     top: Prozesse mit Anteil, größte zuerst
     verdaechtige: [{"pid", "name", "befehl", "benutzer", "wort"}]
     """
-    ergebnis.kennzahlen["CPU (15 min)"] = str(last_15_prozent) + " %"
+    ergebnis.kennzahlen["Prozessor-Last"] = str(last_15_prozent) + " %"
 
     for prozess in verdaechtige:
-        ergebnis.problem(HOCH, "Verdächtiger Prozess: " + prozess["name"],
+        ergebnis.problem(HOCH, "Verdächtiges Programm: " + prozess["name"],
                          "Typischer Miner-Name · PID " + str(prozess["pid"]) + " · " + prozess["benutzer"]
                          + "\n" + prozess["befehl"][:200])
 
@@ -491,7 +491,7 @@ def cpu_bewerten(ergebnis, last_15_prozent, auslastung_jetzt, top, verdaechtige)
         for prozess in top[:3]:
             zeilen.append(prozess["name"] + " (PID " + str(prozess["pid"]) + ", " + prozess.get("benutzer", "?")
                           + "): " + str(prozess["prozent"]) + " %")
-        ergebnis.problem(MITTEL, "CPU dauerhaft fast voll", "\n".join(zeilen))
+        ergebnis.problem(MITTEL, "Prozessor dauerhaft ausgelastet", "\n".join(zeilen))
     else:
         ergebnis.geprueft.append("CPU normal ausgelastet (" + str(last_15_prozent) + " % im 15-Minuten-Schnitt)")
 
@@ -543,7 +543,7 @@ def speicher_auswerten(meminfo_text):
 
 def speicher_pruefen(ergebnis):
     belegt = speicher_auswerten(datei_lesen("/proc/meminfo"))
-    ergebnis.kennzahlen["RAM belegt"] = str(belegt) + " %"
+    ergebnis.kennzahlen["Arbeitsspeicher"] = str(belegt) + " %"
     if belegt >= RAM_GRENZE:
         ergebnis.problem(MITTEL, "Arbeitsspeicher fast voll", str(belegt) + " % belegt")
 
@@ -602,7 +602,7 @@ def ports_bewerten(ergebnis, lauschend, erlaubte):
             unerwartet.append(port)
 
     for port in unerwartet:
-        ergebnis.problem(MITTEL, "Unerwarteter offener Port " + str(port),
+        ergebnis.problem(MITTEL, "Unbekannter offener Zugang (Port " + str(port) + ")",
                          "Prüfen: sudo ss -tlnp | grep :" + str(port))
 
     if len(unerwartet) == 0:
@@ -667,7 +667,7 @@ def benutzer_bewerten(ergebnis, passwd_text, bekannte):
             unbekannte.append(name)
 
     for name in zweite_roots:
-        ergebnis.problem(HOCH, "Zweites root-Konto: " + name,
+        ergebnis.problem(HOCH, "Zweites Admin-Konto: " + name,
                          "Hat dieselben Rechte wie root.")
     for name in unbekannte:
         ergebnis.problem(HOCH, "Unbekanntes Benutzerkonto: " + name,

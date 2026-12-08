@@ -97,13 +97,19 @@ def modul_detail(name: str, ergebnis: str = "",
         return zurueck_zu("/")
 
     zustand = berichte_dienst.zustand_von_modul(modul)
-    inhalt = seiten.modul_detail(
-        zustand,
-        berichte_dienst.berichte_von_modul(name, 30),
-        berichte_dienst.gelesen_holen(name),
-        ergebnis,
-    )
-    return seite(inhalt, modul.anzeigename + " – Steward", steward_akzent, tab="module")
+    berichte = berichte_dienst.berichte_von_modul(name, seiten.FRUEHERE_BERICHTE + 1)
+    gelesen_bis = berichte_dienst.gelesen_holen(name)
+
+    # Die Seite zeigt den neuesten Bericht ganz - damit ist er gelesen.
+    # Die Marke wird erst nach dem Bauen gesetzt, damit ältere ungelesene noch ihren Punkt zeigen
+    inhalt = seiten.modul_detail(zustand, berichte, gelesen_bis, ergebnis)
+    if len(berichte) > 0:
+        neuester = berichte[0]["zeitpunkt"]
+        if gelesen_bis is None or neuester > gelesen_bis:
+            berichte_dienst.gelesen_setzen(name, neuester)
+
+    return seite(inhalt, modul.anzeigename + " – Steward", steward_akzent, tab="module",
+                 skript=seiten.VORLESEN_SKRIPT)
 
 
 @router.post("/modul/{name}/lauf")

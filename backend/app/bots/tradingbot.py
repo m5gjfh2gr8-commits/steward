@@ -25,19 +25,19 @@ MAX_TRADES = 5
 
 # Warnungs-Typen des Bots in lesbarer Form
 WARNUNGS_TYPEN = {
-    "screening_error": "Screening fehlgeschlagen",
-    "feed": "Kursdaten fehlen",
-    "order_error": "Order-Fehler",
-    "circuit_breaker": "Circuit Breaker",
-    "thesis_check": "These-Check fehlgeschlagen",
+    "screening_error": "Suche nach Kandidaten fehlgeschlagen",
+    "feed": "Kurse fehlen",
+    "order_error": "Kauf/Verkauf fehlgeschlagen",
+    "circuit_breaker": "Notbremse ausgelöst",
+    "thesis_check": "Prüfung der Kaufgründe fehlgeschlagen",
     "report": "Bericht fehlgeschlagen",
 }
 
 # Wörter für die Gründe, die der Bot in die Orders schreibt
 GRUENDE = {
-    "stop_loss": "Stop-Loss",
-    "trailing_stop": "Trailing-Stop",
-    "thesis_broken": "These kaputt",
+    "stop_loss": "Verlustgrenze erreicht",
+    "trailing_stop": "Gewinn gesichert",
+    "thesis_broken": "Kaufgrund weggefallen",
     "manual": "von Hand",
 }
 
@@ -45,7 +45,7 @@ GRUENDE = {
 class Tradingbot(Modul):
     name = "tradingbot"
     anzeigename = "Tradingbot"
-    beschreibung = "Paper-Trading: Sleeve-Wert, offene Positionen und Trades des Tradingbots"
+    beschreibung = "Übungsdepot: was der Tradingbot besitzt, gekauft und verkauft hat"
     # täglich in der Früh (Krypto über Nacht) und rund um die US-Börse (15:30-22:00 bei uns)
     zeitplan = {"hour": "8,16,18,20,22", "minute": 20}
     symbol = "chart.line.uptrend.xyaxis"
@@ -91,18 +91,19 @@ def bericht_bauen(status):
     trades_heute = status.get("trades_heute", 0)
 
     bericht = Bericht(titel=titel_waehlen(status, warnungen, trades_heute))
-    bericht.kurzfassung = ("Sleeve " + prozent(status.get("gesamt_pct", 0)) + " · "
-                           + anzahl_text(len(positionen), "offene Position", "offene Positionen"))
+    bericht.kurzfassung = ("Gewinn " + prozent(status.get("gesamt_pct", 0)) + " · "
+                           + anzahl_text(len(positionen), "Aktie/Coin", "Aktien/Coins"))
 
-    bericht.kennzahl_dazu("Sleeve-Wert", geld(status.get("sleeve_wert_usd", 0), 0))
-    bericht.kennzahl_dazu("Gesamt", prozent(status.get("gesamt_pct", 0)))
+    # einfache Wörter statt Börsensprache: Sleeve-Wert = Wert gesamt, Cash = nicht angelegt
+    bericht.kennzahl_dazu("Wert gesamt", geld(status.get("sleeve_wert_usd", 0), 0))
+    bericht.kennzahl_dazu("Gewinn gesamt", prozent(status.get("gesamt_pct", 0)))
     if status.get("heute_pct") is None:
-        bericht.kennzahl_dazu("Heute", "–")
+        bericht.kennzahl_dazu("Gewinn heute", "–")
     else:
-        bericht.kennzahl_dazu("Heute", prozent(status.get("heute_pct")))
-    bericht.kennzahl_dazu("Positionen", len(positionen))
-    bericht.kennzahl_dazu("Cash", geld(status.get("cash_usd", 0), 0))
-    bericht.kennzahl_dazu("Trades heute", trades_heute)
+        bericht.kennzahl_dazu("Gewinn heute", prozent(status.get("heute_pct")))
+    bericht.kennzahl_dazu("Im Besitz", len(positionen))
+    bericht.kennzahl_dazu("Nicht angelegt", geld(status.get("cash_usd", 0), 0))
+    bericht.kennzahl_dazu("Käufe/Verkäufe heute", trades_heute)
 
     # Wichtiges zuerst: Pause, fehlende Kurse, Warnungen
     if status.get("pausiert"):
@@ -112,7 +113,7 @@ def bericht_bauen(status):
         bericht.eintrag_dazu(titel="Handel pausiert", text=grund + "\nFreigeben: python -m bot resume")
 
     if not status.get("preise_ok", True):
-        bericht.eintrag_dazu(titel="Kurse nicht abrufbar", text="Bewertet zum Einstiegspreis")
+        bericht.eintrag_dazu(titel="Kurse fehlen gerade", text="Gerechnet mit dem Kaufpreis")
 
     for warnung in warnungen:
         typ = warnung.get("typ", "")
@@ -122,8 +123,8 @@ def bericht_bauen(status):
     # offene Positionen
     if len(positionen) == 0:
         kandidaten = status.get("kandidaten", 0)
-        bericht.eintrag_dazu(titel="Keine Positionen",
-                             text=anzahl_text(kandidaten, "Kandidat wartet", "Kandidaten warten") + " auf das Timing")
+        bericht.eintrag_dazu(titel="Noch nichts gekauft",
+                             text=str(kandidaten) + " in der engeren Wahl")
 
     for position in positionen[:MAX_POSITIONEN]:
         bericht.eintrag_dazu(titel=position_titel(position),
@@ -137,8 +138,8 @@ def bericht_bauen(status):
     geschlossen = status.get("geschlossen", {})
     if geschlossen.get("anzahl", 0) > 0:
         bericht.eintrag_dazu(
-            titel="Bisher abgeschlossen: " + anzahl_text(geschlossen["anzahl"], "Trade", "Trades"),
-            text=str(geschlossen.get("gewinner", 0)) + " mit Gewinn · realisiert "
+            titel="Bisher verkauft: " + str(geschlossen["anzahl"]),
+            text=str(geschlossen.get("gewinner", 0)) + " mit Gewinn · Ergebnis "
                  + geld(geschlossen.get("realisiert_usd", 0), 2, mit_vorzeichen=True))
 
     return bericht
@@ -151,7 +152,7 @@ def titel_waehlen(status, warnungen, trades_heute):
     if len(warnungen) > 0:
         return anzahl_text(len(warnungen), "Warnung", "Warnungen")
     if trades_heute > 0:
-        return anzahl_text(trades_heute, "Trade heute", "Trades heute")
+        return anzahl_text(trades_heute, "Kauf/Verkauf heute", "Käufe/Verkäufe heute")
     return "Alles ruhig"
 
 
@@ -161,8 +162,8 @@ def position_titel(position):
 
 def position_text(position):
     teile = []
-    teile.append(zahl(position.get("stueck", 0), 4) + " Stk")
-    teile.append("Einstieg " + kurs(position.get("einstieg", 0)))
+    teile.append(zahl(position.get("stueck", 0), 4) + " Stück")
+    teile.append("gekauft zu " + kurs(position.get("einstieg", 0)))
 
     if position.get("preis_bekannt", True):
         teile.append("jetzt " + kurs(position.get("preis", 0)))
@@ -170,9 +171,9 @@ def position_text(position):
         teile.append("aktueller Kurs fehlt")
 
     if position.get("stop", 0) > 0:
-        teile.append("Stop " + kurs(position.get("stop", 0)))
+        teile.append("Verkauf unter " + kurs(position.get("stop", 0)))
 
-    teile.append("Tranche " + str(position.get("tranchen", 0)) + "/" + str(position.get("tranchen_geplant", 0)))
+    teile.append("Teilkauf " + str(position.get("tranchen", 0)) + " von " + str(position.get("tranchen_geplant", 0)))
 
     text = " · ".join(teile)
     these = position.get("these", "")
@@ -199,8 +200,10 @@ def trade_titel(trade):
 def trade_text(trade):
     grund = trade.get("grund", "")
     grund = GRUENDE.get(grund, grund)
+    if grund.startswith("tranche "):
+        grund = "Teilkauf " + grund[len("tranche "):]
 
-    text = zahl(trade.get("stueck", 0), 4) + " Stk zu " + kurs(trade.get("preis", 0))
+    text = zahl(trade.get("stueck", 0), 4) + " Stück zu " + kurs(trade.get("preis", 0))
     if grund != "":
         text = text + " · " + grund
     return text + " · " + uhrzeit(trade.get("zeit"))

@@ -81,15 +81,15 @@ def test_normaler_bericht(statusdatei):
 
     bericht = tradingbot.Tradingbot().lauf()
 
-    assert bericht.titel == "2 Trades heute"
-    assert bericht.kurzfassung == "Sleeve +2,4 % · 2 offene Positionen"
+    assert bericht.titel == "2 Käufe/Verkäufe heute"
+    assert bericht.kurzfassung == "Gewinn +2,4 % · 2 Aktien/Coins"
 
     kennzahlen = {}
     for kennzahl in bericht.kennzahlen:
         kennzahlen[kennzahl["name"]] = kennzahl["wert"]
-    assert kennzahlen["Sleeve-Wert"] == "10.240 $"
-    assert kennzahlen["Heute"] == "+0,3 %"
-    assert kennzahlen["Positionen"] == "2"
+    assert kennzahlen["Wert gesamt"] == "10.240 $"
+    assert kennzahlen["Gewinn heute"] == "+0,3 %"
+    assert kennzahlen["Im Besitz"] == "2"
 
     titel = []
     for eintrag in bericht.eintraege:
@@ -97,7 +97,7 @@ def test_normaler_bericht(statusdatei):
     assert "ABC +15,4 %" in titel
     assert "Kauf ABC" in titel
     assert "Verkauf OLD" in titel
-    assert "Bisher abgeschlossen: 2 Trades" in titel
+    assert "Bisher verkauft: 2" in titel
 
 
 def test_position_details(statusdatei):
@@ -105,12 +105,12 @@ def test_position_details(statusdatei):
     bericht = tradingbot.Tradingbot().lauf()
 
     abc = bericht.eintraege[0]
-    assert abc["text"].startswith("20 Stk · Einstieg 13,00 $ · jetzt 15,00 $ · Stop 11,76 $ · Tranche 1/3")
+    assert abc["text"].startswith("20 Stück · gekauft zu 13,00 $ · jetzt 15,00 $ · Verkauf unter 11,76 $ · Teilkauf 1 von 3")
     assert abc["link"] == "https://finance.yahoo.com/quote/ABC"
 
     xyz = bericht.eintraege[1]
-    assert "1.250,5 Stk" in xyz["text"]
-    assert "Einstieg 0,4200 $" in xyz["text"]
+    assert "1.250,5 Stück" in xyz["text"]
+    assert "gekauft zu 0,4200 $" in xyz["text"]
     assert "aktueller Kurs fehlt" in xyz["text"]
     assert xyz["link"] == ""
 
@@ -121,7 +121,7 @@ def test_verkaufsgrund_auf_deutsch(statusdatei):
 
     for eintrag in bericht.eintraege:
         if eintrag["titel"] == "Verkauf OLD":
-            assert "Trailing-Stop" in eintrag["text"]
+            assert "Gewinn gesichert" in eintrag["text"]
 
 
 def test_pause_steht_ganz_oben(statusdatei):
@@ -146,7 +146,7 @@ def test_warnungen_im_titel(statusdatei):
     bericht = tradingbot.Tradingbot().lauf()
 
     assert bericht.titel == "1 Warnung"
-    assert bericht.eintraege[0]["titel"] == "Kursdaten fehlen"
+    assert bericht.eintraege[0]["titel"] == "Kurse fehlen"
 
 
 def test_ohne_positionen(statusdatei):
@@ -161,9 +161,9 @@ def test_ohne_positionen(statusdatei):
     bericht = tradingbot.Tradingbot().lauf()
 
     assert bericht.titel == "Alles ruhig"
-    assert bericht.kurzfassung == "Sleeve +2,4 % · 0 offene Positionen"
-    assert bericht.eintraege[0]["titel"] == "Keine Positionen"
-    assert "3 Kandidaten warten" in bericht.eintraege[0]["text"]
+    assert bericht.kurzfassung == "Gewinn +2,4 % · 0 Aktien/Coins"
+    assert bericht.eintraege[0]["titel"] == "Noch nichts gekauft"
+    assert "3 in der engeren Wahl" in bericht.eintraege[0]["text"]
 
 
 def test_fehlende_datei_ist_ein_fehler(statusdatei):
@@ -189,7 +189,7 @@ def test_laeuft_ueber_den_planer(statusdatei, echter_tradingbot):
 
     assert ergebnis["status"] == "ok"
     bericht = berichte_dienst.letzter_bericht("tradingbot")
-    assert bericht["titel"] == "2 Trades heute"
+    assert bericht["titel"] == "2 Käufe/Verkäufe heute"
 
     from app.dienste import kosten
     assert kosten.verbrauch_heute()["tokens_gesamt"] == 0

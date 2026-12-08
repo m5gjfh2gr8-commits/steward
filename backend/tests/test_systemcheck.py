@@ -10,7 +10,7 @@ from app.dienste import sicherheitscheck
 
 def ruhige_sicherheit():
     ergebnis = sicherheitscheck.Ergebnis()
-    ergebnis.kennzahlen = {"CPU (15 min)": "3 %", "RAM belegt": "20 %", "Logins 24 h": "1", "Fehl-Logins 24 h": "0"}
+    ergebnis.kennzahlen = {"Prozessor-Last": "3 %", "Arbeitsspeicher": "20 %", "Anmeldungen 24 h": "1", "Fehlversuche 24 h": "0"}
     ergebnis.logins = ["07.12. 09:12 · lorenz · Tailscale (100.101.20.5)"]
     ergebnis.geprueft = ["Firewall (ufw) ist an"]
     return ergebnis
@@ -41,7 +41,7 @@ def test_systemcheck_meldet_ruhe_wenn_alles_laeuft(echtes_systemcheck):
     bericht = berichte_dienst.letzter_bericht("systemcheck")
 
     # "kaputt" und "modellmodul" sind noch nie gelaufen, die gelten als auffaellig
-    assert "Module auffällig" == bericht["kennzahlen"][0]["name"]
+    assert "Module mit Problem" == bericht["kennzahlen"][0]["name"]
 
 
 def test_systemcheck_findet_wiederholte_fehler(echtes_systemcheck):
@@ -75,9 +75,9 @@ def test_kennzahlen_sind_vollstaendig(echtes_systemcheck):
     for kennzahl in bericht["kennzahlen"]:
         namen.append(kennzahl["name"])
 
-    assert "Platte frei" in namen
-    assert "Datenbank" in namen
-    assert "Tokens heute" in namen
+    assert "Speicher frei" in namen
+    assert "Steward-Daten" in namen
+    assert "KI-Tokens heute" in namen
 
 
 def test_kennzahlen_mit_sicherheit(echtes_systemcheck):
@@ -88,16 +88,16 @@ def test_kennzahlen_mit_sicherheit(echtes_systemcheck):
     for kennzahl in bericht["kennzahlen"]:
         werte[kennzahl["name"]] = kennzahl["wert"]
 
-    assert werte["CPU (15 min)"] == "3 %"
-    assert werte["Fehl-Logins 24 h"] == "0"
+    assert werte["Prozessor-Last"] == "3 %"
+    assert werte["Fehlversuche 24 h"] == "0"
     assert len(bericht["kennzahlen"]) == 8
 
 
 def test_hohe_warnung_steht_vorne_in_der_kurzfassung(echtes_systemcheck, monkeypatch):
     def mit_warnung():
         ergebnis = ruhige_sicherheit()
-        ergebnis.problem(sicherheitscheck.MITTEL, "3 fehlgeschlagene SSH-Logins", "")
-        ergebnis.problem(sicherheitscheck.HOCH, "Verdächtiger Prozess: xmrig", "PID 1")
+        ergebnis.problem(sicherheitscheck.MITTEL, "3 fehlgeschlagene Anmeldungen", "")
+        ergebnis.problem(sicherheitscheck.HOCH, "Verdächtiges Programm: xmrig", "PID 1")
         return ergebnis
 
     monkeypatch.setattr(sicherheitscheck, "pruefen", mit_warnung)
@@ -105,9 +105,9 @@ def test_hohe_warnung_steht_vorne_in_der_kurzfassung(echtes_systemcheck, monkeyp
     bericht = berichte_dienst.letzter_bericht("systemcheck")
 
     assert bericht["titel"] == "Sicherheitswarnung"
-    assert bericht["kurzfassung"].startswith("Sicherheitswarnung: Verdächtiger Prozess: xmrig")
-    assert bericht["eintraege"][0]["titel"] == "Verdächtiger Prozess: xmrig"
-    assert bericht["eintraege"][1]["titel"] == "3 fehlgeschlagene SSH-Logins"
+    assert bericht["kurzfassung"].startswith("Sicherheitswarnung: Verdächtiges Programm: xmrig")
+    assert bericht["eintraege"][0]["titel"] == "Verdächtiges Programm: xmrig"
+    assert bericht["eintraege"][1]["titel"] == "3 fehlgeschlagene Anmeldungen"
 
 
 def test_logins_und_gepruefte_stehen_im_bericht(echtes_systemcheck):
@@ -118,7 +118,7 @@ def test_logins_und_gepruefte_stehen_im_bericht(echtes_systemcheck):
     titel = []
     for eintrag in bericht["eintraege"]:
         titel.append(eintrag["titel"])
-    assert "Logins (24 h)" in titel
+    assert "Anmeldungen (24 h)" in titel
     assert bericht["titel"] == "Alles ruhig" or bericht["titel"] == "Bitte ansehen"
 
 

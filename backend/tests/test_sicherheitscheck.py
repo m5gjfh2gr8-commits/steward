@@ -41,9 +41,9 @@ def test_eigene_logins_sind_kein_problem():
     sc.logins_bewerten(ergebnis, sc.login_zeilen_auswerten(zeilen))
 
     assert ergebnis.probleme == []
-    assert ergebnis.kennzahlen["Logins 24 h"] == "1"
+    assert ergebnis.kennzahlen["Anmeldungen 24 h"] == "1"
     assert "Tailscale" in ergebnis.logins[0]
-    assert "Keine fehlgeschlagenen Logins (24 h)" in ergebnis.geprueft
+    assert "Keine fehlgeschlagenen Anmeldungen (24 h)" in ergebnis.geprueft
 
 
 def test_fehlversuche_aus_dem_heimnetz_sind_mittel():
@@ -55,9 +55,9 @@ def test_fehlversuche_aus_dem_heimnetz_sind_mittel():
         titel.append(problem["titel"])
         assert problem["stufe"] == sc.MITTEL
 
-    assert "2 fehlgeschlagene SSH-Logins" in titel
-    assert "1 falsche sudo-Passwörter" in titel
-    assert ergebnis.kennzahlen["Fehl-Logins 24 h"] == "3"
+    assert "2 fehlgeschlagene Anmeldungen" in titel
+    assert "1 falsche Admin-Passwörter" in titel
+    assert ergebnis.kennzahlen["Fehlversuche 24 h"] == "3"
 
 
 def test_login_von_aussen_ist_hoch():
@@ -67,7 +67,7 @@ def test_login_von_aussen_ist_hoch():
     sc.logins_bewerten(ergebnis, sc.login_zeilen_auswerten([zeile]))
 
     assert ergebnis.anzahl(sc.HOCH) == 1
-    assert ergebnis.probleme[0]["titel"] == "Login von fremder Adresse"
+    assert ergebnis.probleme[0]["titel"] == "Anmeldung von fremder Adresse"
     assert "203.0.113.9" in ergebnis.probleme[0]["text"]
 
 
@@ -79,7 +79,7 @@ def test_versuche_aus_dem_internet_sind_hoch():
     sc.logins_bewerten(ergebnis, sc.login_zeilen_auswerten(zeilen))
 
     assert ergebnis.probleme[0]["stufe"] == sc.HOCH
-    assert "4 Login-Versuche aus dem Internet" == ergebnis.probleme[0]["titel"]
+    assert "4 Anmeldeversuche aus dem Internet" == ergebnis.probleme[0]["titel"]
     assert "198.51.100.7: 4×" in ergebnis.probleme[0]["text"]
 
 
@@ -111,7 +111,7 @@ def test_cpu_normal():
     sc.cpu_bewerten(ergebnis, 4, 2, [], [])
 
     assert ergebnis.probleme == []
-    assert ergebnis.kennzahlen["CPU (15 min)"] == "4 %"
+    assert ergebnis.kennzahlen["Prozessor-Last"] == "4 %"
 
 
 def test_cpu_dauerhaft_voll_nennt_die_verbraucher():
@@ -119,7 +119,7 @@ def test_cpu_dauerhaft_voll_nennt_die_verbraucher():
     top = [{"pid": 999, "name": "kworker", "prozent": 97, "benutzer": "www-data"}]
     sc.cpu_bewerten(ergebnis, 98, 99, top, [])
 
-    assert ergebnis.probleme[0]["titel"] == "CPU dauerhaft fast voll"
+    assert ergebnis.probleme[0]["titel"] == "Prozessor dauerhaft ausgelastet"
     assert "kworker (PID 999, www-data): 97 %" in ergebnis.probleme[0]["text"]
 
 
@@ -136,7 +136,7 @@ def test_miner_ist_hoch():
     verdaechtig = [{"pid": 4242, "name": "xmrig", "befehl": "/tmp/xmrig", "benutzer": "steward", "wort": "xmrig"}]
     sc.cpu_bewerten(ergebnis, 99, 99, [], verdaechtig)
 
-    assert ergebnis.sortierte_probleme()[0]["titel"] == "Verdächtiger Prozess: xmrig"
+    assert ergebnis.sortierte_probleme()[0]["titel"] == "Verdächtiges Programm: xmrig"
     assert ergebnis.anzahl(sc.HOCH) == 1
 
 
@@ -181,7 +181,7 @@ def test_nur_unerwartete_ports_werden_gemeldet():
 
     # 22 erlaubt, 8000 nur am Server selbst, 443 nur im Tailnet - bleibt 8080
     assert len(ergebnis.probleme) == 1
-    assert ergebnis.probleme[0]["titel"] == "Unerwarteter offener Port 8080"
+    assert ergebnis.probleme[0]["titel"] == "Unbekannter offener Zugang (Port 8080)"
 
 
 # ---------------------------------------------------------------- Benutzer, Updates
@@ -211,7 +211,7 @@ def test_fremdes_konto_und_zweiter_root():
     for problem in ergebnis.probleme:
         titel.append(problem["titel"])
         assert problem["stufe"] == sc.HOCH
-    assert "Zweites root-Konto: backup2" in titel
+    assert "Zweites Admin-Konto: backup2" in titel
     assert "Unbekanntes Benutzerkonto: hans" in titel
 
 

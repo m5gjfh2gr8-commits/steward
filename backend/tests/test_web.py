@@ -128,7 +128,7 @@ def test_unbekanntes_modul_fuehrt_zur_uebersicht(angemeldet):
 # ---------------------------------------------------------------- Bericht
 
 def test_bericht_oeffnen_markiert_als_gelesen(angemeldet):
-    angemeldet.post("/modul/testmodul/lauf")
+    angemeldet.post("/modul/testmodul/lauf", follow_redirects=False)
     bericht = berichte_dienst.letzter_bericht("testmodul")
     assert berichte_dienst.anzahl_ungelesen("testmodul") == 1
 
@@ -246,3 +246,38 @@ def test_manifest_und_icons_ohne_anmeldung(klient):
         assert bild.status_code == 200
         assert bild.headers["content-type"] == "image/png"
         assert bild.content[:8] == b"\x89PNG\r\n\x1a\n"
+
+
+def test_modul_seite_zeigt_neuesten_bericht_direkt(angemeldet):
+    angemeldet.post("/modul/testmodul/lauf", follow_redirects=False)
+    angemeldet.post("/modul/testmodul/lauf", follow_redirects=False)
+    assert berichte_dienst.anzahl_ungelesen("testmodul") == 2
+
+    seite = angemeldet.get("/modul/testmodul")
+
+    # Kachel und Eintrag des neuesten Berichts stehen gleich auf der Seite
+    assert "Zahl" in seite.text
+    assert "Ein Eintrag" in seite.text
+    assert "Früher" in seite.text
+    assert 'id="vorlesen"' in seite.text
+    # beide sind gleich alt (selbe Sekunde) - wichtig ist nur: nach dem Öffnen nichts mehr offen vom neuesten
+    assert berichte_dienst.anzahl_ungelesen("testmodul") == 0
+
+
+def test_vorzeichen_werden_eingefaerbt():
+    from app.web import seiten
+
+    assert seiten.vorzeichen_klasse("+1,8 %") == "gut"
+    assert seiten.vorzeichen_klasse("-2,3 %") == "schlecht"
+    assert seiten.vorzeichen_klasse("+0,0 %") == ""
+    assert seiten.vorzeichen_klasse("–") == ""
+    assert seiten.vorzeichen_klasse("10.184 $") == ""
+
+    assert seiten.titel_mit_farbe("ASTS +6,1 %") == 'ASTS <span class="gut">+6,1 %</span>'
+    assert seiten.titel_mit_farbe("RNDR -2,3 %") == 'RNDR <span class="schlecht">-2,3 %</span>'
+    assert seiten.titel_mit_farbe("Kauf ASTS") == "Kauf ASTS"
+
+    assert seiten.titel_klasse("Sicherheitswarnung") == "schlecht"
+    assert seiten.titel_klasse("Handel pausiert") == "schlecht"
+    assert seiten.titel_klasse("Bitte ansehen") == "mittelmaessig"
+    assert seiten.titel_klasse("Alles ruhig") == ""
