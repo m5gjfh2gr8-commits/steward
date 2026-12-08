@@ -115,10 +115,13 @@ def bericht_bauen(status):
     if not status.get("preise_ok", True):
         bericht.eintrag_dazu(titel="Kurse fehlen gerade", text="Gerechnet mit dem Kaufpreis")
 
-    for warnung in warnungen:
-        typ = warnung.get("typ", "")
-        bericht.eintrag_dazu(titel=WARNUNGS_TYPEN.get(typ, typ),
-                             text=uhrzeit(warnung.get("zeit")) + " · " + warnung.get("text", ""))
+    # gleiche Warnungen (selber Typ) zu einer Zeile zusammenfassen: "… (8×)"
+    for gruppe in warnungen_gruppieren(warnungen):
+        titel = WARNUNGS_TYPEN.get(gruppe["typ"], gruppe["typ"])
+        if gruppe["anzahl"] > 1:
+            titel = titel + " (" + str(gruppe["anzahl"]) + "×)"
+        bericht.eintrag_dazu(titel=titel,
+                             text=uhrzeit(gruppe["zeit"]) + " · " + warnung_kurz(gruppe["text"]))
 
     # offene Positionen
     if len(positionen) == 0:
@@ -145,12 +148,47 @@ def bericht_bauen(status):
     return bericht
 
 
+def warnungen_gruppieren(warnungen):
+    """
+    Eingabe: Warnungen vom Bot, neueste zuerst
+    Ausgabe: [{"typ", "anzahl", "zeit", "text"}] - eine pro Typ, mit der neuesten Meldung
+    """
+    gruppen = []
+    for warnung in warnungen:
+        typ = warnung.get("typ", "")
+        gefunden = None
+        for gruppe in gruppen:
+            if gruppe["typ"] == typ:
+                gefunden = gruppe
+        if gefunden is None:
+            gruppen.append({"typ": typ, "anzahl": 1, "zeit": warnung.get("zeit"), "text": warnung.get("text", "")})
+        else:
+            gefunden["anzahl"] = gefunden["anzahl"] + 1
+    return gruppen
+
+
+def warnung_kurz(text):
+    """
+    Schneidet Adressen und mitgeschickte Fehlerseiten ab:
+    "Krypto: HTTP 429 von https://api… {…}" -> "Krypto: HTTP 429"
+    """
+    kurz = str(text)
+    for trenner in [" von http", ": {"]:
+        stelle = kurz.find(trenner)
+        if stelle > 0:
+            kurz = kurz[:stelle]
+    if len(kurz) > 120:
+        kurz = kurz[:117] + "…"
+    return kurz
+
+
 def titel_waehlen(status, warnungen, trades_heute):
     """Die Überschrift sagt, was seit dem letzten Mal los war"""
     if status.get("pausiert"):
         return "Handel pausiert"
     if len(warnungen) > 0:
-        return anzahl_text(len(warnungen), "Warnung", "Warnungen")
+        arten = len(warnungen_gruppieren(warnungen))
+        return anzahl_text(arten, "Warnung", "Warnungen")
     if trades_heute > 0:
         return anzahl_text(trades_heute, "Kauf/Verkauf heute", "Käufe/Verkäufe heute")
     return "Alles ruhig"

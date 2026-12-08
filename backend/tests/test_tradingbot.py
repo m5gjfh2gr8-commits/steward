@@ -212,3 +212,20 @@ def test_zahlenformat():
     assert tradingbot.prozent(0) == "0,0 %"
     assert tradingbot.zahl(20.0, 4) == "20"
     assert tradingbot.kurs(0.00123) == "0,0012 $"
+
+
+def test_gleiche_warnungen_werden_zusammengefasst():
+    from app.bots import tradingbot
+
+    warnungen = []
+    for nummer in range(8):
+        warnungen.append({"zeit": "2026-12-08T06:1" + str(nummer) + ":00Z", "stufe": "warning",
+                          "typ": "screening_error",
+                          "text": "Krypto-Screening coin" + str(nummer) + ": HTTP 401 von https://api.coingecko.com/x: {\"error\": 1}"})
+    warnungen.append({"zeit": "2026-12-08T05:00:00Z", "stufe": "warning", "typ": "feed", "text": "ABC: kein Kurs"})
+
+    gruppen = tradingbot.warnungen_gruppieren(warnungen)
+    assert len(gruppen) == 2
+    assert gruppen[0]["anzahl"] == 8
+    assert tradingbot.warnung_kurz(gruppen[0]["text"]) == "Krypto-Screening coin0: HTTP 401"
+    assert tradingbot.titel_waehlen({}, warnungen, 0) == "2 Warnungen"
